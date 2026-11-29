@@ -1,0 +1,90 @@
+---
+title: "Riva: The Agent for you"
+description: "A new work post about Riva: The Agent for you."
+imagePath: "/src/images/cover/riva-the-agent-for-you.png"
+metaPath: "/src/images/cover/riva-the-agent-for-you.png"
+tags: ["AI", "Security", "Local-First"]
+date: November 30, 2026
+isDraft: true
+---
+
+> Explore the source code on [GitHub](https://github.com/anirban-1009/riva) and read the architecture & design notes in the [Riva Wiki](https://github.com/anirban-1009/riva/wiki).
+
+## The assistant that knows you best should answer to no one else
+
+Think about what a truly useful AI assistant would need to know about you. Your salary and your savings. Your health goals and your injuries. The job you are quietly interviewing for. The half-formed idea you haven't told anyone.
+
+Now think about where that knowledge lives today. For most of us, it sits on someone else's servers, governed by someone else's terms, one policy update away from becoming someone else's training data.
+
+We have quietly accepted a trade: the more an AI knows about us, the more useful it is, and the more of ourselves we hand over. I have come to believe that trade is the wrong default. Security should not be one line on a feature checklist, weighed against speed and cost and polish. In the age of AI, it should be the requirement everything else is built around.
+
+That belief is why I built Riva.
+
+## What Riva is
+
+Riva is a personal AI agent that runs entirely on my own machine. It is deliberately built for one user: me, every day. There is no multi-tenancy, no hosted login, no cloud sync, and no web app to keep patched.
+
+Under the hood it is small and inspectable. Everything Riva knows about me lives in two SQLite files on disk. One holds my profile, the durable facts about who I am: goals, constraints, preferences. The other holds episodic memory, a record of what we have actually discussed. Models run locally, and the embeddings that power semantic recall run locally too. No hosted embedding API ever sees a sentence of mine.
+
+Riva speaks the OpenAI-compatible API, so the tools I already use can talk to it. The trick is a single field. If a client asks for a regular model, Riva acts as a byte-for-byte pass-through and touches no memory at all. If it asks for the model called `riva`, assistant mode switches on: my profile is injected, recent conversation is replayed, and relevant memories from earlier sessions are recalled. My coding agent never has to carry my finances in its context, and my assistant never has to be a coding tool.
+
+Around that core sit small domain packages I call Genies, for career, money, fitness, and exploring tech and learning. They are the reason Riva exists: the point is one assistant that can reason across the parts of a life that no one should hand to a stranger in a single prompt.
+
+<table className="w-auto mx-auto my-6">
+  <tbody>
+    <tr className="border-b-0">
+      <td className="align-middle text-center p-2 sm:p-4">
+        <img
+          src="/images/work/riva/working-screenshot.png"
+          alt="Riva running in Signal"
+          className="h-60 sm:h-80 md:h-[440px] w-auto object-contain my-0 mx-auto"
+        />
+      </td>
+      <td className="align-middle text-center p-2 sm:p-4">
+        <img
+          src="/images/work/riva/riva-desktop-mockup.png"
+          alt="Riva architecture and memory console mockup"
+          className="h-60 sm:h-80 md:h-[440px] w-auto object-contain my-0 mx-auto"
+        />
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+## Five decisions that follow from one principle
+
+Every design choice in Riva comes back to the same question: where does sensitive data go, and who can see it?
+
+1. **One user is a feature.** Saying no to multi-tenancy removes whole categories of risk: shared databases, auth layers, sync services. What is left is two files I can open with a terminal command, back up, or delete.
+
+2. **Memory is something I can audit.** Memory systems rarely fail on recall. They fail on trust, when an assistant confidently remembers something wrong that you cannot trace or remove. So Riva does not silently absorb what I say. Facts it picks up passively are staged as candidates, with the snippet that produced them, and wait for me to accept or reject them. Unreviewed ones expire after seven days. Only an explicit "remember that..." is committed straight away. And `riva memory list` and `riva memory forget` shipped with the memory layer itself, not after it.
+
+3. **Brains without intelligence.** Genies do not run their own models and never talk to me directly. They are data and tool providers. All reasoning happens in one place, the local model owned by the orchestrator. That gives Riva one consistent voice, and it gives me a single point where sensitive data meets a model, which is exactly where I want to be able to look.
+
+4. **Gate before you embed.** Junk gets filtered out before it reaches the vector index, not after retrieval: runtime metadata, raw tool payloads, thinking scratchpads, short filler. Fewer things stored means fewer things that can leak or mislead.
+
+5. **Every vector traces back to a source.** Semantic recall uses `sqlite-vec` inside the same database, with no separate vector server. Each retrieved match points to an exact turn I can inspect, score, and delete, and deleting a turn deletes its embedding with it.
+
+Even the configuration reflects the principle. A hosted provider is still supported for evaluation, but it is marked eval-only, because presenting it as a peer of the local models would quietly undercut the promise that nothing leaves the machine.
+
+![Riva Agent High-Level Architecture](/images/work/riva/riva-architecture.png)
+
+## Security is not a factor. It is the foundation.
+
+Most AI products treat security as one input in a trade-off: weigh it against capability, cost, speed, time to market. The trouble with a trade-off is that it gets traded. A policy can be rewritten next quarter. A default can change in an update. An architecture, though, either sends your data somewhere or it does not.
+
+That is why I think "paramount" has to mean something specific. It means the constraint comes first and the features are chosen to fit inside it, not the other way round. In Riva, that sounds like rules I cannot bend when a shortcut tempts me: no hosted embedding APIs, no background database servers, no memory I cannot trace to its source.
+
+There is a second reason it matters more now than it did a few years ago. The value of an AI assistant is in correlation. A model that sees my spending, my training plan, and my job search together can say something useful that no single app can. But that same correlation is what makes the combined picture so sensitive. A hosted assistant that holds all of it becomes the richest target in my digital life. Riva holds a model of one person that no hosted assistant should be allowed to hold, because the data is too sensitive to send anywhere else.
+
+The constraint has costs, and I have paid them. Local models trail the frontier. Everything has to fit on one laptop with a fixed memory budget. When I compared Riva's tiny SQLite store with a popular memory framework, the framework offered smarter retrieval but wanted gigabytes of RAM and well over a hundred dependencies, and writes that took seconds rather than milliseconds. I chose the smaller, slower-to-impress path because every added moving part is more surface to defend and more to explain.
+
+I do not think everyone should run everything locally. I do think every builder should be able to answer one question before shipping: where is the trust boundary, and who drew it? If the honest answer is "the vendor, in a terms-of-service update", then security is a feature on the list, not a requirement.
+
+## Build as if it were your own diary
+
+The test I keep coming back to while building Riva is simple: would I be comfortable if this system held my most private notes? Not my "user data", mine. Once you ask it that way, many of the usual trade-offs stop looking acceptable.
+
+Riva is still growing. The foundations of the memory layer are in place, semantic recall is the current milestone, and most of the Genies are still ahead of me. But the principle is not waiting on the roadmap. It decides what gets built, and what does not.
+
+If you are building with AI, I would invite you to try the same exercise on your own project. Draw the line where sensitive data is allowed to travel, and make everything else answer to it. The most capable assistant in the world is worth very little if you cannot trust where it keeps what it knows about you.
